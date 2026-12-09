@@ -15,7 +15,7 @@ M.Des Experience Design end-term jury project, NIFT Mumbai, by Anamika Shrivasta
 |---|---|
 | `index.html` | The Bloom web prototype (v3, glowing flower), all in one self-contained file |
 | `hardware/bloom_flower.ino` | Arduino sketch: a servo on pin 9 opens the petals, an RGB LED on pins 3, 5 and 6 shows the mood. It reads a mood from 0 to 100 over serial at 9600 baud |
-| `cards/` | Printable A4 sheets of the souvenir cards. The back of each card has a QR code that opens the prototype |
+| `cards/` | Printable A4 sheets of the souvenir cards, including the print-ready CMYK Polaroid set. The back of each card has a QR code that opens the live demo |
 | `deck/` | End-term jury presentation |
 | `archive/index-v1-pink.html` | The first, pink version of the prototype |
 
