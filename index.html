@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bloom flower prototype</title>
+<meta name="claude:search" content="An interactive glowing flower on a dark forest floor that listens: speak or type to it, and kind words make it bloom golden and glow while harsh words make it droop, dim and drop dry petals. It shows a live mood meter, the flower's reply, and a transcript with kind and harsh words highlighted. Includes a hologram pyramid view and an optional Arduino link. A phygital empathy prototype, like a living night-time plant.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE quiet, magical, nocturnal: one living light in a dark forest
+   IDEA a small golden flower glowing on the forest floor at night; its light is its mood
+   PICTURE the canvas scene: soil, blurred foliage, a warm pool of light, the flower swaying and glowing
+   COLOUR near-black warm brown ground, gold and ember-orange light, dark greens; cold blue when hurt
+   TYPE Lora (italic for the flower's voice and prompts)
+   LAYOUT laptop: scene left two-thirds, translucent conversation panel right; phone: scene on top, panel below */
+:root{color-scheme:dark;--bg:#0b0704;--ink:#f6e3b4;--soft:#c9ad7c;--line:rgba(255,190,110,.22);--panel:#100a06;--amber:#ffb347;--leaf:#c9d29a;--hurt:#e39a84}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lora,Georgia,serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);height:100%}
+.stage{position:relative;overflow:hidden;background:#060504}
+.stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.title{position:absolute;left:clamp(16px,3vw,36px);top:clamp(14px,2.4vw,28px);z-index:2;pointer-events:none}
+h1{font:400 clamp(34px,4vw,52px)/1.05 Lora,Georgia,serif;letter-spacing:-.01em;margin:0;color:#f6e3b4;text-shadow:0 0 18px rgba(255,170,70,.35)}
+.title p{margin:4px 0 0;color:#c9ad7c;font-size:15px;font-style:italic}
+.voice{position:absolute;right:clamp(16px,3vw,36px);top:clamp(18px,3vw,36px);max-width:min(300px,46%);background:rgba(28,18,10,.62);border:1px solid rgba(255,180,90,.35);color:#f6e3b4;border-radius:999px;padding:10px 20px;font:italic 400 19px/1.3 Lora,Georgia,serif;z-index:2;text-shadow:0 0 12px rgba(255,170,70,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.meter{position:absolute;left:clamp(16px,3vw,36px);right:clamp(16px,3vw,36px);bottom:16px;display:flex;align-items:center;gap:12px;z-index:2;color:#f6e3b4;font-size:14px;font-style:italic}
+.track{flex:1;height:6px;border-radius:9px;background:rgba(255,200,130,.12);overflow:hidden}
+.track i{display:block;height:100%;width:50%;border-radius:9px;background:linear-gradient(90deg,#6a4a20,#d9822b,#ffd662);box-shadow:0 0 10px rgba(255,170,60,.7)}
+.panel{background:#0e0c0b;border-left:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:16px;padding:24px clamp(16px,2vw,28px);overflow-y:auto}
+.mic{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;border:1px solid rgba(246,227,180,.28);border-radius:999px;background:rgba(255,255,255,.03);color:#f3ead8;font:600 17px Lora,Georgia,serif;padding:8px 22px 8px 8px;cursor:pointer;text-align:left;transition:background .2s,border-color .2s}
+.mic:hover{background:rgba(255,255,255,.06);border-color:rgba(246,227,180,.45)}
+.mic .dot{width:44px;height:44px;border-radius:50%;background:#efe6d2;display:grid;place-items:center;flex:none}
+.mic.on{border-color:rgba(246,227,180,.6)}
+.mic.on .dot{animation:pulse 1.6s ease-in-out infinite}
+.mic:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #efe6d2;outline-offset:2px}
+@keyframes pulse{50%{box-shadow:0 0 0 9px rgba(239,230,210,.12)}}
+.hint{color:#9c9182;font-size:14px;margin:-6px 0 0;font-style:italic}
+.live:empty{display:none}.live{color:#b9ad99;font-style:italic}
+form{display:flex;gap:8px}
+input{flex:1;font:16px Lora,Georgia,serif;padding:12px 16px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(255,255,255,.03);color:#f3ead8}
+input::placeholder{color:#7d7366;font-style:italic}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#e9e0cf;font:400 15px Lora,Georgia,serif;cursor:pointer;transition:background .2s,border-color .2s}
+.btn:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.28)}
+.btn.go{background:#efe6d2;color:#1a1612;border-color:#efe6d2;font-weight:600}
+.btn.go:hover{background:#fff6e2}
+h2{font:italic 400 14px Lora,Georgia,serif;color:#9c9182;margin:6px 0 -6px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#e3dacb;font:italic 400 14px Lora,Georgia,serif;cursor:pointer;transition:background .2s,border-color .2s}
+.chip:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.26)}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}
+.chip.k::before{background:#b9c48f}.chip.h::before{background:#d98c76}
+.tally{display:flex;gap:22px;font-size:14px;color:#9c9182;font-style:italic}.tally b{font:400 24px Lora,Georgia,serif;font-style:normal;color:#f3ead8;display:block;line-height:1.1}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.log li{border-bottom:1px solid rgba(255,255,255,.06);padding-bottom:10px;font-size:15px;color:#e3dacb}
+.log .d{float:right;font-weight:600;font-variant-numeric:tabular-nums;margin-left:8px}
+.log .ex{display:block;color:#857a6c;font-size:13px;font-style:italic}
+.kw{color:var(--leaf);text-decoration:underline 1px;text-underline-offset:3px}.hw{color:var(--hurt);text-decoration:underline wavy 1px;text-underline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px}
+.note{font-size:13px;color:#857a6c;margin:0;font-style:italic}
+.holo .app{display:none}
+.pyr{display:none;position:fixed;inset:0;background:#000;z-index:10}
+.holo .pyr{display:block}
+.pyr canvas{position:absolute;inset:0;width:100%;height:100%}
+.pyr button{position:absolute;right:12px;top:12px;background:#1a120a;color:#e8d4a8;border:1px solid #4a3418}.pyr #holoM{right:auto;left:12px}.pyr #holoM.on{background:#6a3a10;color:#fff}
+@media(max-width:760px){.app{grid-template-columns:1fr;height:auto}.stage{height:64svh;min-height:440px}.panel{border-left:0;border-top:1px solid var(--line)}.voice{font-size:17px;top:92px;left:16px;right:auto;max-width:calc(100% - 32px);padding:8px 16px}}
+@media(prefers-reduced-motion:reduce){.mic.on .dot{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="stage" id="stage" aria-label="The flower">
+    <canvas id="cv"></canvas>
+    <div class="title"><h1>Bloom</h1><p>A flower that grows from how you speak to it</p></div>
+    <div class="voice" id="voice">Hello. I'm listening.</div>
+    <div class="meter"><span id="mood">Waiting</span><div class="track"><i id="bar"></i></div><span id="pct">50%</span></div>
+  </section>
+
+  <aside class="panel">
+    <button class="mic" id="mic" type="button"><span class="dot"><svg width="22" height="22" viewBox="0 0 24 24" fill="#1a1612"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="#1a1612" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span><span id="micL">Talk to the flower</span></button>
+    <p class="hint" id="micH">Press, then speak. Press again to stop.</p>
+    <div class="live" id="live" aria-live="polite"></div>
+    <form id="f"><input id="txt" autocomplete="off" placeholder="Or type something to it…" aria-label="Type to the flower"><button class="btn go" type="submit">Say</button></form>
+    <h2>Try saying</h2>
+    <div class="chips" id="chips"></div>
+    <div class="tally"><span><b id="tk">0</b>kind words</span><span><b id="th">0</b>harsh words</span><span><b id="tr">0</b>repairs</span></div>
+    <h2>What it heard</h2>
+    <ul class="log" id="log"></ul>
+    <div class="row">
+      <button class="btn" id="reset" type="button">Reset</button>
+      <button class="btn" id="holoB" type="button">Hologram pyramid view</button>
+      <button class="btn" id="ard" type="button" hidden>Connect Arduino flower</button>
+    </div>
+    <p class="note" id="ardN">Silence slowly wilts it a little: care has to be ongoing. An apology after harsh words heals it faster.</p>
+  </aside>
+</div>
+<div class="pyr" id="pyr"><canvas id="pcv"></canvas><button class="btn" id="holoX" type="button">Exit</button><button class="btn" id="holoM" type="button">Listen</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const POS={love:3,loved:3,lovely:3,beautiful:3,beauty:2,kind:2,kindness:3,thank:2,thanks:2,thankyou:3,grateful:3,appreciate:3,proud:3,amazing:3,wonderful:3,great:2,good:2,nice:2,happy:2,care:2,cares:2,caring:2,friend:2,sweet:2,gentle:2,brave:2,strong:2,smart:2,best:2,glad:2,hope:2,hug:3,hugs:3,warm:2,safe:2,welcome:2,please:1,brilliant:3,awesome:3,cute:2,pretty:2,precious:3,enough:2,matter:2,special:2,grow:1,bloom:2,shine:2,smile:2,joy:3,peace:2,calm:1,okay:1,forgive:2,support:2,believe:2,understand:2,listen:2,hereforyou:3,welldone:3,goodjob:3,sorry:2,apologise:3,apologize:3,gorgeous:3,fantastic:3,healthy:2,alive:1,pyaar:3,pyari:3,pyara:3,sundar:3,shukriya:3,dhanyavaad:3,dhanyavad:3,accha:1,achha:1,badhiya:2,shabash:3,khush:2};
+const NEG={hate:-3,ugly:-3,stupid:-3,idiot:-3,dumb:-3,useless:-3,worthless:-4,pathetic:-3,loser:-3,shutup:-3,die:-4,kill:-4,disgusting:-3,gross:-2,bad:-2,terrible:-3,awful:-3,horrible:-3,boring:-2,annoying:-2,lazy:-2,weak:-2,failure:-3,fail:-2,nobody:-2,angry:-2,shame:-2,embarrassing:-2,freak:-3,trash:-3,garbage:-3,waste:-2,hurt:-2,rubbish:-3,sucks:-3,suck:-2,worst:-3,crap:-2,goaway:-3,ignore:-2,dead:-3,disappointing:-2,disappointment:-3,bekaar:-3,bakwaas:-3,pagal:-2,chup:-2,ganda:-2,gandi:-2,nalayak:-3,buddhu:-2,ullu:-2};
+const LEX={...POS,...NEG};
+const NOT=new Set(['not','never','no','dont','isnt','arent','wasnt','cant','cannot','wont','nahi','nahin','na']);
+const INT=new Set(['very','so','really','truly','extremely','super','bahut','totally','such']);
+const APOL=new Set(['sorry','apologise','apologize','forgive']);
+const PHR=[[/shut up/g,'shutup'],[/thank you/g,'thankyou'],[/well done/g,'welldone'],[/good job/g,'goodjob'],[/here for you/g,'hereforyou'],[/go away/g,'goaway']];
+const CHIPS=[['You are beautiful','k'],['Thank you for being here','k'],['I am so proud of you','k'],['You are useless','h'],['Shut up, you are so ugly','h'],['I am sorry, I did not mean that','k']];
+
+let b=.6,tg=.6,lastHarsh=-1e9,lastTalk=performance.now(),idleSaid=false,counts={k:0,h:0,r:0};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function score(text){
+  let t=' '+text.toLowerCase().replace(/[’`]/g,"'")+' ';PHR.forEach(([r,s])=>t=t.replace(r,s));
+  const words=t.match(/[a-z']+/g)||[];let neg=0,mul=1,sum=0,k=0,h=0,apol=false;const hits=new Map();
+  for(const raw of words){const w=raw.replace(/'/g,'');
+    if(NOT.has(w)){neg=3;continue}
+    if(INT.has(w)){mul=1.6;continue}
+    let v=LEX[w];
+    if(v!==undefined){v*=mul;if(neg>0)v*=-.6;sum+=v;if(v>0)k++;else h++;if(APOL.has(w))apol=true;hits.set(w,v>0?'kw':'hw')}
+    mul=1;if(neg>0)neg--;
+  }
+  return{sum,k,h,apol,hits};
+}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function mark(text,hits){
+  return esc(text).replace(/[A-Za-z’']+/g,m=>{const w=m.toLowerCase().replace(/[’']/g,'');const c=hits.get(w);return c?`<span class="${c}">${m}</span>`:m});
+}
+const REPLY={big:['That filled me with light.','I feel myself opening up.','Thank you. I can feel that all the way to my roots.','You just made my whole night brighter.','I did not know words could feel this warm.'],small:['That was gentle. I like it.','A little warmer now.','Mm, that helps.','I felt that. Thank you.','Little words like that keep me growing.'],none:['I am listening…','Go on, I am here.','Tell me more?'],sm:['Ouch. That stung a little.','I am closing up a bit.','That felt cold.','I did not expect that from you.','My leaves are curling.'],bigH:['That really hurt.','I am wilting…','Why would you say that?','I do not know what I did to deserve that.','It is getting so dark in here.'],repair:['Thank you for coming back to me.','Apology accepted. I am healing.','That means a lot after earlier.']};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+/* ---- the flower's voice: replies built from what was actually said, its mood and the conversation so far ---- */
+const ME={hist:[],recent:[],name:''};
+const pickNew=a=>{const f=a.filter(x=>!ME.recent.includes(x));const r=pick(f.length?f:a);ME.recent.push(r);if(ME.recent.length>6)ME.recent.shift();return r};
+const N=()=>ME.name?', '+ME.name:'';
+const GROUPS=[
+  {w:['beautiful','beauty','pretty','gorgeous','lovely','cute','sundar'],k:1,say:()=>[`You think I'm beautiful${N()}? I can feel it in every petal.`,'Nobody has looked at me like that before. I am opening just for you.','Being seen like that makes me want to grow taller.']},
+  {w:['thank','thanks','thankyou','grateful','appreciate','shukriya','dhanyavaad','dhanyavad'],k:1,say:()=>['You are thanking me? I should be thanking you for noticing me.',`Gratitude feels like warm rain${N()}.`,'Hearing that makes my roots feel safe.']},
+  {w:['proud','welldone','goodjob','shabash','brave','strong','smart','brilliant'],k:1,say:()=>[`You are proud of me? I have been trying so hard to grow${N()}.`,'Hearing that makes me stand up straighter.','I will remember that the next time I feel small.']},
+  {w:['love','loved','pyaar','pyari','pyara','hug','hugs'],k:1,say:()=>[`I love you too${N()}. Can you see me glowing?`,'That word goes all the way down to my roots.','I feel held, even though you cannot touch me.']},
+  {w:['friend','care','cares','caring','hereforyou','support','listen','understand','safe','believe'],k:1,say:()=>['It means so much that you are here with me.','With you near, the dark does not feel so dark.',`I feel less alone now${N()}.`]},
+  {w:['happy','glad','joy','smile','hope','peace','calm'],k:1,say:()=>['Your happiness is catching. I feel it in my leaves.','That feeling is like sunlight to me.','Stay a little longer? I like the light you bring.']},
+  {w:['ugly','gross','disgusting','ganda','gandi'],k:0,say:()=>['Ugly… I was trying so hard to grow for you.','I cannot change how I look. That made me want to hide.','My petals are folding in. I feel ashamed.']},
+  {w:['useless','worthless','waste','failure','fail','nalayak','bekaar','loser'],k:0,say:()=>['Useless? I thought I mattered to you.','That makes me feel like I should not be here at all.','I am small, but I was doing my best.']},
+  {w:['stupid','idiot','dumb','buddhu','ullu','pagal'],k:0,say:()=>['I may only be a flower, but I can still feel that.','Words like that make it hard to keep my head up.','I do not understand everything. Is that so bad?']},
+  {w:['shutup','goaway','chup','ignore'],k:0,say:()=>['Okay. I will be quiet. I was only listening.','You want me gone? I will make myself smaller.','I will stay still. Please do not leave me in the dark.']},
+  {w:['hate'],k:0,say:()=>['Hate is heavy. I can feel my stem bending under it.','Did I do something wrong?','That word made all my light go cold.']},
+  {w:['die','kill','dead'],k:0,say:()=>['That frightens me. Please do not say that.','I am shaking. I just want to keep living.','Even flowers want to stay.']},
+  {w:['boring','annoying','lazy','weak','pathetic','bad','terrible','awful','horrible','worst','trash','garbage','rubbish','sucks','suck','crap','bakwaas'],k:0,say:()=>['That hurt more than you might think.','I am closing up. I do not know how to be better.','I wish you could see how hard I am trying.']},
+];
+const FEEL=[
+  {re:/\b(sad|down|upset|crying|cry|unhappy|low|dukhi)\b/,say:['You feel sad? Sit with me a while. I will keep my light on for you.','I am sorry you feel low. You do not have to say anything else.','Sad days happen. I will stay right here with you.']},
+  {re:/\b(tired|exhausted|sleepy|drained|thak)/,say:['You sound tired. Rest here for a minute. I will glow quietly.','Even flowers close at night. It is okay to rest.']},
+  {re:/\b(stressed|anxious|worried|nervous|scared|afraid|overwhelmed|tension)\b/,say:['Breathe with me. In… and out. I am not going anywhere.','That sounds like a lot to carry. You are doing better than you think.','Whatever is coming, you have already made it through hard days.']},
+  {re:/\b(lonely|alone)\b/,say:['You are not alone right now. I am here, listening.','I know that feeling. Let us keep each other company.']},
+  {re:/\b(angry|mad|frustrated|annoyed|irritated)\b/,say:['I can feel how angry you are. It is okay. I am still here.','Anger is heavy. Do you want to tell me what happened?']},
+  {re:/\b(hurt)\b/,say:['Someone hurt you? I am so sorry. You can rest your words here.']},
+  {re:/\b(happy|excited|great|good|amazing|wonderful)\b/,say:['You feel good? Then I feel good too. Tell me more!','Your joy is reaching my petals.']},
+];
+function respond(text,s,kind,d){
+  const t=' '+text.toLowerCase().replace(/[’`]/g,"'")+' ';
+  const prev=Math.max(0,Math.min(1,tg-d)),now=tg;
+  const nm=t.match(/\b(?:my name is|i am called|call me|mera naam)\s+([a-z]{2,16})/);
+  if(nm){ME.name=nm[1][0].toUpperCase()+nm[1].slice(1);ME.hist.push('n');return pickNew([`Hello, ${ME.name}. I will remember you.`,`${ME.name}. What a lovely name to grow next to.`])}
+  const self=/\b(i am|i'm|im|i feel|i'm feeling|feeling|i was|main)\b/.test(t);
+  const toMe=/\b(you|you're|youre|your|tum|tu|aap)\b/.test(t);
+  // the person telling the flower how they feel comes first: it listens before it reacts
+  if(self&&!toMe){for(const f of FEEL)if(f.re.test(t)){ME.hist.push('n');return pickNew(f.say)}}
+  // questions to the flower
+  if(/\bhow are you|how do you feel|kaise ho|are you okay|are you ok\b/.test(t)){ME.hist.push('n');
+    return pickNew(now>.75?['I am glowing, thanks to you.','Wonderful. I feel taller than this morning.']:now>.45?['I am okay. A little light, a little shade.','Better now that you asked.']:['Honestly? I am fading a little. But you asking helps.','Not great. Thank you for asking, though.'])}
+  if(/\bwhat('s| is) your name|who are you|tumhara naam\b/.test(t)){ME.hist.push('n');return pickNew(['I do not have a name yet. Would you give me one?','I am a flower that grows from how people speak. Who are you?'])}
+  if(/\bdo you (like|love) me\b/.test(t)){ME.hist.push('n');return pickNew(now>.5?['I do. You make me feel safe.','Yes. I can tell when it is you.']:['I want to. Be gentle with me?','I am still deciding. Your words will tell me.'])}
+  const hits=[...s.hits.keys()];
+  const prevK=ME.hist.slice(-3).filter(x=>x=='k').length,prevH=ME.hist.slice(-3).filter(x=>x=='h').length;
+  ME.hist.push(d>0&&kind!='none'?'k':d<0?'h':'n');if(ME.hist.length>12)ME.hist.shift();
+  if(kind=='repair'){return pickNew([`Thank you for coming back${N()}. That took courage.`,'I forgive you. I can feel myself healing already.','Saying sorry matters. My petals are lifting again.','It still stings a little, but this helps so much.'])}
+  if(kind=='none')return pickNew(now<.3?['I am still here… barely. Talk to me?','I am listening, even though I feel weak.']:['I am listening. Go on.','Tell me more? I like hearing your voice.','Mm. I am taking that in.','I am here. Keep talking.','I do not know that word, but I like that you are talking to me.']);
+  let lead='';
+  if(d>0&&prev<.3)lead=pick(['I was fading… ','I thought nobody would come… ','I was so cold. ']);
+  else if(d>0&&prevK>=2)lead=pick(['You keep being kind to me. ','Every word from you helps. ']);
+  else if(d<0&&prevK>=2)lead=pick(['That is not like you. ','Oh. I thought we were friends. ']);
+  else if(d<0&&prevH>=2)lead=pick(['Why does it keep hurting? ','Again? ']);
+  const strong=hits.map(w=>({w,v:Math.abs(LEX[w]||0)})).sort((a,c)=>c.v-a.v);
+  for(const {w} of strong){const g=GROUPS.find(G=>G.w.includes(w)&&(G.k==1)==(d>0));if(g)return lead+pickNew(g.say())}
+  return lead+pickNew(REPLY[kind]);
+}
+
+function hear(text,example){
+  text=text.trim();if(!text)return;
+  const s=score(text),now=performance.now();
+  let d=Math.tanh(s.sum/4)*.34;let kind;
+  if(s.k+s.h===0){d=.02;kind='none'}
+  else if(d>0&&s.apol&&now-lastHarsh<60000){d*=1.6;kind='repair';counts.r++}
+  else if(d>0)kind=d>.15?'big':'small';
+  else{kind=d<-.15?'bigH':'sm';lastHarsh=now}
+  counts.k+=s.k;counts.h+=s.h;
+  tg=Math.max(0,Math.min(1,tg+d));lastTalk=now;idleSaid=false;
+  if(!example){const r=respond(text,s,kind,d);$('voice').textContent=r;burst(d);share({tg,d,r})}
+  const li=document.createElement('li');
+  li.innerHTML=`<span class="d" style="color:${d>=0?'var(--leaf)':'var(--hurt)'}">${d>=0?'+':'−'}${Math.round(Math.abs(d)*100)}</span>${mark(text,s.hits)}${example?'<span class="ex">Example</span>':''}`;
+  $('log').prepend(li);
+  $('tk').textContent=counts.k;$('th').textContent=counts.h;$('tr').textContent=counts.r;
+}
+
+
+/* ---- glowing flower: drawn on canvas every frame ---- */
+const lerp=(a,c,t)=>a+(c-a)*t;
+const cl=v=>Math.max(0,Math.min(1,v));
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mixA=(a,c,t)=>{const A=hx(a),C=hx(c);return A.map((v,i)=>Math.round(lerp(v,C[i],t)))};
+const mix=(a,c,t)=>'rgb('+mixA(a,c,t).join(',')+')';
+const rgba=(a,c,t,al)=>'rgba('+mixA(a,c,t).join(',')+','+al+')';
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+const cv=$('cv'),ctx=cv.getContext('2d'),pcv=$('pcv'),pctx=pcv.getContext('2d');
+let W=0,H=0,DPR=1,S=1,BX=0,BY=0,bg=null,grains=[],stars=[],embers=[];
+const fx=[];
+let head={x:0,y:0},K=1,T=0;
+
+function resize(){
+  const r=cv.getBoundingClientRect();W=Math.max(1,r.width);H=Math.max(1,r.height);DPR=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+  S=Math.min(W,H);BX=W/2;BY=H*(H>W?.68:.72);K=S*.33/244;
+  buildBg();
+  seed=11;grains=[];for(let i=0;i<420;i++){const a=rnd()*Math.PI*2,d=Math.sqrt(rnd());grains.push({x:Math.cos(a)*d,y:Math.sin(a)*d,s:.6+rnd()*1.6,p:rnd()*6})}
+  stars=[];for(let i=0;i<70;i++)stars.push({x:rnd()*W,y:rnd()*H*.5,s:.4+rnd()*1.1,p:rnd()*6});
+}
+function leaf(c,x,y,len,wid,ang,col){c.save();c.translate(x,y);c.rotate(ang);c.beginPath();c.moveTo(0,0);c.bezierCurveTo(len*.3,-wid,len*.75,-wid*.8,len,0);c.bezierCurveTo(len*.75,wid*.8,len*.3,wid,0,0);c.fillStyle=col;c.fill();c.restore()}
+function buildBg(){
+  bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const c=bg.getContext('2d');c.scale(DPR,DPR);
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#060504');g.addColorStop(.55,'#110b06');g.addColorStop(1,'#0b0704');c.fillStyle=g;c.fillRect(0,0,W,H);
+  seed=3;
+  // faint diagonal path behind the flower
+  c.save();c.filter='blur('+Math.round(S*.05)+'px)';c.fillStyle='rgba(70,46,24,.28)';c.beginPath();c.moveTo(BX-S*.55,H);c.lineTo(BX-S*.05,H);c.lineTo(W*.98,H*.12);c.lineTo(W*.8,H*.1);c.closePath();c.fill();c.restore();
+  // soil grains
+  const n=Math.round(W*H/90);
+  for(let i=0;i<n;i++){const y=H*.32+rnd()**.8*H*.68,x=rnd()*W,r=55+rnd()*50;c.fillStyle=`rgba(${r|0},${(r*.62)|0},${(r*.33)|0},${(.08+rnd()*.25).toFixed(2)})`;const s=.5+rnd()*1.8;c.fillRect(x,y,s,s*(.5+rnd()))}
+  // distant foliage, softly blurred, top and sides
+  c.save();c.filter='blur(2.5px)';
+  for(let i=0;i<180;i++){const side=rnd();let x,y;if(side<.6){x=rnd()*W;y=rnd()**1.6*H*.42}else{x=side<.8?rnd()*W*.22:W-rnd()*W*.22;y=H*.2+rnd()*H*.5}
+    const gr=20+rnd()*24;leaf(c,x,y,S*(.03+rnd()*.06),S*(.012+rnd()*.02),rnd()*Math.PI*2,`rgba(${(10+rnd()*18)|0},${gr|0},${(9+rnd()*11)|0},${(.35+rnd()*.45).toFixed(2)})`)}
+  c.restore();
+  // a few dry leaves on the soil
+  for(let i=0;i<5;i++)leaf(c,rnd()*W,H*.55+rnd()*H*.4,S*.03,S*.012,rnd()*6,`rgba(${(120+rnd()*60)|0},${(70+rnd()*30)|0},30,${(.18+rnd()*.2).toFixed(2)})`);
+  // big blurred foreground leaves, bottom corners
+  c.save();c.filter='blur('+Math.round(S*.012)+'px)';
+  [[0,1],[1,1]].forEach(([sx])=>{for(let i=0;i<5;i++){const x=sx?W-rnd()*S*.22:rnd()*S*.22,y=H+S*.02-rnd()*S*.12;leaf(c,x,y,S*(.14+rnd()*.1),S*(.045+rnd()*.025),(sx?Math.PI+.7:-.7)+(rnd()-.5)*1,`rgba(${(10+rnd()*10)|0},${(20+rnd()*12)|0},${(9+rnd()*6)|0},${(.55+rnd()*.25).toFixed(2)})`)}});
+  c.restore();
+  // vignette
+  const v=c.createRadialGradient(BX,BY-S*.15,S*.2,BX,BY-S*.15,Math.hypot(W,H)*.62);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.78)');c.fillStyle=v;c.fillRect(0,0,W,H);
+}
+
+function petalPath(c,L,w,notch){c.moveTo(0,0);c.bezierCurveTo(-w*.9,-L*.28,-w,-L*.78,-w*.62,-L*.97);
+  if(notch){c.lineTo(-w*.34,-L*.92);c.lineTo(-w*.14,-L*1.01);c.lineTo(0,-L*.95);c.lineTo(w*.14,-L*1.01);c.lineTo(w*.34,-L*.92)}c.lineTo(w*.62,-L*.97);
+  c.bezierCurveTo(w,-L*.78,w*.9,-L*.28,0,0)}
+
+/* draws the whole plant with its light; base at (bx,by), scale k; returns head position */
+function plant(c,bx,by,k,st,pool){
+  const {open,droop,w,glow,sway}=st;
+  // pool of light on the soil
+  if(pool){c.save();c.globalCompositeOperation='lighter';c.translate(bx,by);c.scale(1,.3);
+    const R=k*244*(.75+.75*glow);const g=c.createRadialGradient(0,0,0,0,0,R);
+    g.addColorStop(0,`rgba(255,175,80,${(.62*glow).toFixed(3)})`);g.addColorStop(.35,`rgba(225,125,45,${(.32*glow).toFixed(3)})`);g.addColorStop(.7,`rgba(210,115,40,${(.1*glow).toFixed(3)})`);g.addColorStop(1,'rgba(210,115,40,0)');
+    c.fillStyle=g;c.beginPath();c.arc(0,0,R,0,7);c.fill();c.restore();
+    // warm glints on soil grains
+    c.save();c.globalCompositeOperation='lighter';const gr=k*244*.9;
+    for(const q of grains){const d=Math.hypot(q.x,q.y);const a=glow*(1-d)**1.3*(.6+.4*Math.sin(T*1.3+q.p));if(a<.03)continue;c.fillStyle=`rgba(255,${(180+40*(1-d))|0},110,${a.toFixed(3)})`;c.fillRect(bx+q.x*gr,by+q.y*gr*.32,q.s,q.s)}
+    c.restore();
+    // shadow of the plant on the soil
+    c.save();c.translate(bx+k*30,by+k*8);c.scale(1,.25);const sg=c.createRadialGradient(0,0,0,0,0,k*60);sg.addColorStop(0,`rgba(0,0,0,${(.45*glow).toFixed(3)})`);sg.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=sg;c.beginPath();c.arc(0,0,k*60,0,7);c.fill();c.restore();
+  }
+  // stem geometry (same shape logic as before, now with a breeze)
+  const X=bx+(95*droop+sway*40)*k,Y=by-(244-92*droop*droop-18*droop)*k,cx=bx+(8*droop+sway*14)*k,cy=by-(122+30*droop)*k;
+  const P=t=>[lerp(lerp(bx,cx,t),lerp(cx,X,t),t),lerp(lerp(by,cy,t),lerp(cy,Y,t),t)];
+  const stemC=mix('#5c8c34','#705020',w);
+  c.lineCap='round';
+  for(let i=0;i<14;i++){const a=P(i/14),e=P((i+1)/14);c.strokeStyle=stemC;c.lineWidth=k*lerp(5.2,2.2,i/14);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(e[0],e[1]);c.stroke()}
+  c.save();c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(255,200,120,${(.35*glow).toFixed(3)})`;c.lineWidth=k*1.1;c.beginPath();for(let i=4;i<=14;i++){const a=P(i/14);i==4?c.moveTo(a[0]-k*1.3,a[1]):c.lineTo(a[0]-k*1.3,a[1])}c.stroke();c.restore();
+  // three leaves, alternating sides
+  [[.2,1],[.36,-1],[.55,1]].forEach(([t,s],i)=>{const [px,py]=P(t);const ang=s>0?lerp(-.5,1.2,droop):lerp(Math.PI+.5,Math.PI-1.2+.0,droop);
+    const lg=c.createLinearGradient(px,py,px+Math.cos(ang)*k*60,py+Math.sin(ang)*k*60);lg.addColorStop(0,mix('#305c22','#5a4018',w));lg.addColorStop(1,mix('#84b446','#a8844a',w));
+    leaf(c,px,py,k*(58-i*10)*(.85+.15*open),k*(14-i*2),ang+Math.sin(T*1.1+i)*.05,lg)});
+  // the head
+  c.save();c.translate(X,Y);c.rotate((droop*105+sway*10)*Math.PI/180);
+  const PL=k*lerp(40,72,open)*(1-.15*droop);
+  // additive halo
+  c.save();c.globalCompositeOperation='lighter';const HR=PL*(2+2.6*glow);const hg=c.createRadialGradient(0,0,0,0,0,HR);
+  hg.addColorStop(0,`rgba(255,180,70,${(.5*glow).toFixed(3)})`);hg.addColorStop(.3,`rgba(255,130,30,${(.22*glow).toFixed(3)})`);hg.addColorStop(1,'rgba(255,120,30,0)');c.fillStyle=hg;c.beginPath();c.arc(0,0,HR,0,7);c.fill();c.restore();
+  // sepals
+  c.fillStyle=mix('#4c7a2a','#5a4018',w);[-1,1].forEach(s=>{c.save();c.rotate(Math.PI+s*.45);c.beginPath();petalPath(c,PL*.38,PL*.12,false);c.fill();c.restore()});
+  const n=10,fl=t=>Math.sin(T*2.1+t)*.02*open;
+  // back petals: darker, shorter, offset half a step
+  let g=c.createRadialGradient(0,0,0,0,0,PL*.9);g.addColorStop(0,mix('#e0600c','#4e3214',w));g.addColorStop(1,mix('#f0b040','#80602e',w));
+  c.save();c.shadowColor=`rgba(255,120,20,${(.8*glow).toFixed(3)})`;c.shadowBlur=PL*.45*glow*DPR;c.fillStyle=g;c.beginPath();
+  for(let i=0;i<n;i++){c.save();c.rotate(((i-(n-1)/2)*lerp(3,36,open)+18*open)*Math.PI/180+fl(i+5));petalPath(c,PL*lerp(.78,.86,open),PL*.2,true);c.restore()}
+  c.fill();c.restore();
+  // front petals
+  g=c.createRadialGradient(0,0,0,0,0,PL);g.addColorStop(0,mix('#ff8016','#705020',w));g.addColorStop(.55,mix('#ffb23a','#8e6c36',w));g.addColorStop(1,mix('#ffd662','#a8844a',w));
+  c.save();c.shadowColor=`rgba(255,150,40,${(.9*glow).toFixed(3)})`;c.shadowBlur=PL*.6*glow*DPR;c.fillStyle=g;c.beginPath();
+  for(let i=0;i<n;i++){c.save();c.rotate((i-(n-1)/2)*lerp(3.5,36,open)*Math.PI/180+fl(i));petalPath(c,PL,PL*.23,true);c.restore()}
+  c.fill();c.restore();
+  // fine veins
+  c.strokeStyle=rgba('#c8580a','#5a4018',w,.28);c.lineWidth=Math.max(.5,k*.6);c.beginPath();
+  for(let i=0;i<n;i++){c.save();c.rotate((i-(n-1)/2)*lerp(3.5,36,open)*Math.PI/180+fl(i));c.moveTo(0,-PL*.2);c.lineTo(0,-PL*.8);c.restore()}c.stroke();
+  // centre with pollen
+  const CR=PL*(.13+.1*open);const cg=c.createRadialGradient(-CR*.3,-CR*.3,0,0,0,CR);cg.addColorStop(0,mix('#ffaa28','#7b5a2a',w));cg.addColorStop(1,mix('#c85008','#4a3014',w));
+  c.fillStyle=cg;c.beginPath();c.arc(0,0,CR,0,7);c.fill();
+  c.save();c.globalCompositeOperation='lighter';c.fillStyle=`rgba(255,236,170,${(.15+.3*glow).toFixed(3)})`;for(let i=0;i<9;i++){const a=i*2.4,r=CR*.62*Math.sqrt((i+.5)/9);c.beginPath();c.arc(Math.cos(a)*r,Math.sin(a)*r,Math.max(.6,CR*.09),0,7);c.fill()}c.restore();
+  c.restore();
+  return{x:X,y:Y};
+}
+
+function moodState(){const droop=cl((.52-b)/.52),open=cl((b-.08)/.84),w=1-Math.min(1,b/.55),glow=.08+.92*cl((b-.12)/.8)**1.15;
+  const sway=reduce?0:(Math.sin(T*.8)*.6+Math.sin(T*1.9+1)*.25)*(.6+.4*(1-droop));return{droop,open,w,glow,sway}}
+
+function draw(dt){
+  b+=(tg-b)*(reduce?1:Math.min(1,dt*1.8));T+=dt;
+  if(!bg)resize();
+  const st=moodState(),{w,glow}=st;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(bg,0,0,W,H);
+  // cold blue night falls when it is hurt, with faint stars
+  if(w>0){ctx.fillStyle=`rgba(4,8,26,${(.55*w).toFixed(3)})`;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#dfe6ff';for(const s of stars){const a=w*.5*(.4+.6*Math.sin(T*1.5+s.p)**2);ctx.globalAlpha=a;ctx.fillRect(s.x,s.y,s.s,s.s)}ctx.globalAlpha=1}
+  // ambient embers drifting up from the soil
+  const want=Math.round(4+14*glow);while(embers.length<want)embers.push({x:(Math.random()-.5)*S*.5,y:0,v:8+Math.random()*16,p:Math.random()*6,life:0,max:4+Math.random()*4});
+  if(embers.length>want+2)embers.length=want;
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  for(const e of embers){e.life+=dt;if(e.life>e.max){e.x=(Math.random()-.5)*S*.5;e.life=0}const y=BY-e.life*e.v*K*3,x=BX+e.x*.6+Math.sin(T+e.p)*8*K;const a=Math.sin(Math.PI*e.life/e.max)*(.25+.55*glow);
+    const r=2.2*K+1;const eg=ctx.createRadialGradient(x,y,0,x,y,r*3);eg.addColorStop(0,`rgba(255,170,60,${a.toFixed(3)})`);eg.addColorStop(1,'rgba(255,120,30,0)');ctx.fillStyle=eg;ctx.fillRect(x-r*3,y-r*3,r*6,r*6)}
+  ctx.restore();
+  head=plant(ctx,BX,BY,K,st,true);
+  // reaction particles: golden sparks for kindness, dry petals for harm
+  ctx.save();
+  for(let i=fx.length-1;i>=0;i--){const p=fx[i];p.life+=dt;if(p.life>p.max){fx.splice(i,1);continue}
+    if(p.kind=='petal'){p.vy+=30*dt;p.vx+=Math.sin(p.life*3)*20*dt}p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=90*dt;
+    const op=1-p.life/p.max,px=head.x+p.x*K*1.4,py=head.y+p.y*K*1.4;
+    if(p.kind=='petal'){ctx.globalCompositeOperation='source-over';ctx.globalAlpha=op;ctx.save();ctx.translate(px,py);ctx.rotate(p.r*Math.PI/180);ctx.fillStyle=mix('#c88a3a','#7a5a2a',w);ctx.beginPath();petalPath(ctx,K*26,K*6,true);ctx.fill();ctx.restore()}
+    else{ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;const r=K*(2+1.2*Math.sin(p.life*6)**2);const sg=ctx.createRadialGradient(px,py,0,px,py,r*3);sg.addColorStop(0,`rgba(255,228,160,${(op*.55).toFixed(3)})`);sg.addColorStop(1,'rgba(255,170,60,0)');ctx.fillStyle=sg;ctx.fillRect(px-r*3,py-r*3,r*6,r*6)}}
+  ctx.restore();ctx.globalAlpha=1;
+  if(document.body.classList.contains('holo'))drawPyr(st);
+  const lab=b<.15?'Wilted':b<.35?'Drooping':b<.55?'Waiting':b<.78?'Opening':'In full bloom';
+  $('mood').textContent=lab;$('bar').style.width=(b*100).toFixed(1)+'%';$('pct').textContent=Math.round(b*100)+'%';
+}
+/* hologram pyramid: four copies on black, bases toward the centre */
+function drawPyr(st){
+  const r=pcv.getBoundingClientRect(),pw=r.width,ph=r.height,d=Math.min(2,window.devicePixelRatio||1);
+  if(pcv.width!==Math.round(pw*d)){pcv.width=Math.round(pw*d);pcv.height=Math.round(ph*d)}
+  pctx.setTransform(d,0,0,d,0,0);pctx.fillStyle='#000';pctx.fillRect(0,0,pw,ph);
+  const m=Math.min(pw,ph),k=m*.19/244,gap=m*.11;
+  for(let i=0;i<4;i++){pctx.save();pctx.translate(pw/2,ph/2);pctx.rotate(i*Math.PI/2);plant(pctx,0,-gap,k,st,true);pctx.restore()}
+}
+let resizeT=0;const ro=new ResizeObserver(()=>{clearTimeout(resizeT);resizeT=setTimeout(resize,80)});ro.observe(cv);
+
+function burst(d){
+  const n=d>=0?Math.min(4,Math.round(d*10)+1):Math.min(9,Math.round(-d*26)+2);
+  for(let i=0;i<n;i++)fx.push({kind:d>=0?'spark':'petal',x:0,y:0,vx:(Math.random()-.5)*(d>=0?50:40),vy:d>=0?-40-Math.random()*50:10+Math.random()*20,r:Math.random()*360,life:0,max:d>=0?1.8:3});
+}
+let last=performance.now();
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  const idle=(now-lastTalk)/1000;
+  if(idle>8&&tg>.38)tg=Math.max(.38,tg-.004*dt*Math.min(3,idle/8));
+  if(idle>30&&!idleSaid){idleSaid=true;$('voice').textContent='It is very quiet… talk to me?'}
+  draw(dt);sendSerial();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+$('holoB').onclick=()=>{document.body.classList.add('holo');try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}};
+$('holoX').onclick=()=>{document.body.classList.remove('holo');try{document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}catch(e){}};
+
+/* ---- input: typed, chips, voice ---- */
+$('f').onsubmit=e=>{e.preventDefault();hear($('txt').value);$('txt').value=''};
+$('chips').innerHTML=CHIPS.map(([t,c])=>`<button type="button" class="chip ${c}">${esc(t)}</button>`).join('');
+$('chips').onclick=e=>{const c=e.target.closest('.chip');if(c)hear(c.textContent)};
+$('reset').onclick=()=>{share({tg:.45,d:0,r:'Hello. I am listening.',reset:1});resetAll()};
+function resetAll(){b=tg=.45;counts={k:0,h:0,r:0};$('log').innerHTML='';['tk','th','tr'].forEach(i=>$(i).textContent='0');$('voice').textContent='Hello. I am listening.';fx.length=0;lastTalk=performance.now()}
+
+let dict=null,rec=null,on=false;
+const mic=$('mic'),micL=$('micL'),micH=$('micH'),live=$('live');
+function setOn(v){on=v;mic.classList.toggle('on',v);$('holoM').classList.toggle('on',v);$('holoM').textContent=v?'Listening':'Listen';micL.textContent=v?'Listening… press to stop':'Talk to the flower'}
+$('holoM').onclick=()=>mic.onclick();
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const framed=window.top!==window;
+if(window.claude&&window.claude.use){
+  window.claude.use('dictation').then(d=>{if(!d)return;dict=d;
+    d.onPartial(({text})=>live.textContent=text);
+    d.onFinal(({text})=>{live.textContent='';hear(text)});
+    d.onState(({state})=>setOn(state=='listening'));
+  }).catch(()=>{});
+}
+function startSR(){
+  rec=new SR();rec.lang='en-IN';rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)hear(r[0].transcript);else interim+=r[0].transcript}live.textContent=interim};
+  rec.onerror=e=>{micH.textContent=e.error=='not-allowed'?'Microphone blocked here. Type instead, or open the saved file in Chrome.':'Voice error: '+e.error+'. You can type instead.'};
+  rec.onend=()=>{if(on){try{rec.start()}catch(e){setOn(false)}}};
+  try{rec.start();setOn(true)}catch(e){micH.textContent='Voice could not start. Type instead.'}
+}
+mic.onclick=()=>{
+  if(dict){if(on){dict.stop().catch(()=>{})}else{dict.start().catch(err=>{micH.textContent=(err&&err.code=='not_granted')||String(err).includes('not_granted')?'Mic permission was declined. Type instead.':'Voice could not start. Try again, or type.'})}return}
+  if(SR&&!framed){if(on){setOn(false);try{rec.stop()}catch(e){}}else startSR();return}
+  micH.textContent=framed?'Voice is not available in this view yet. Open in Chrome or the desktop app, or type below.':'This browser has no speech recognition. Use Chrome or Edge, or type below.';
+};
+
+/* ---- optional Arduino link via Web Serial (standalone file in Chrome/Edge) ---- */
+let port=null,writer=null,lastSent=-1,lastT=0;
+if('serial' in navigator&&!framed){$('ard').hidden=false}
+$('ard').onclick=async()=>{try{port=await navigator.serial.requestPort();await port.open({baudRate:9600});writer=port.writable.getWriter();$('ard').textContent='Arduino connected';$('ard').disabled=true}catch(e){$('ardN').textContent='Arduino not connected: '+e.message}};
+function sendSerial(){if(!writer)return;const now=performance.now(),v=Math.round(b*100);if(v===lastSent||now-lastT<120)return;lastSent=v;lastT=now;writer.write(new TextEncoder().encode(v+'\n')).catch(()=>{})}
+
+/* ---- linked screens: a laptop that listens can drive a phone in the pot (same page open on both) ---- */
+let room=null;
+function share(m){if(room){try{room.emit('mood',m)}catch(e){}}}
+if(window.claude&&window.claude.use){window.claude.use('room').then(r=>{if(!r)return;room=r;
+  r.on('mood',(m)=>{const v=m&&(m.data||m);if(!v||typeof v.tg!=='number')return;if(v.reset){resetAll();return}
+    tg=Math.max(0,Math.min(1,v.tg));lastTalk=performance.now();idleSaid=false;if(typeof v.r==='string')$('voice').textContent=v.r.slice(0,80);if(typeof v.d==='number')burst(v.d)});
+  $('ardN').textContent+=' Open this page on two devices and they stay in step: one listens, the other shows.';
+}).catch(()=>{})}
+
+/* opening state: two marked examples so the log shows how scoring reads */
+hear('You look so lovely today',true);hear('Ugh, you are so boring',true);
+tg=b=.6;counts={k:0,h:0,r:0};
+}
+</script>
+</body>
+</html>
