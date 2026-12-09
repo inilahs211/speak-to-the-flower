@@ -2,7 +2,7 @@
 
 A phygital flower that listens to how you speak. Kind words make it bloom and glow, harsh words make it wilt, an apology helps it heal, and if you leave it in silence it slowly wilts. It doesn't claim that plants hear words. It works as a mirror for how our words land on the people around us.
 
-M.Des Experience Design end-term jury project, NIFT Mumbai, by Anamika Shrivastava, Manisha Bharti and Shalini Chandrasekar.
+M.Des Experience Design end-term jury project, NIFT Mumbai, by Anamika Shrivastava, Manisha Bharti and Shalini.
 
 ## Try it
 
