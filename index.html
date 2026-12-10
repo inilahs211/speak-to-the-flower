@@ -89,6 +89,7 @@ h2{font:italic 400 14px Lora,Georgia,serif;color:#9c9182;margin:6px 0 -6px;paddi
     <ul class="log" id="log"></ul>
     <div class="row">
       <button class="btn" id="reset" type="button">Reset</button>
+<button class="btn" id="sndB" type="button" aria-pressed="true">Sound on</button>
       <button class="btn" id="holoB" type="button">Hologram pyramid view</button>
       <button class="btn" id="ard" type="button" hidden>Connect Arduino flower</button>
     </div>
@@ -187,6 +188,29 @@ function respond(text,s,kind,d){
   return lead+pickNew(REPLY[kind]);
 }
 
+/* ---- gentle sounds: soft chimes for kindness, a mild sad sigh for harsh words (visual mechanics unchanged) ---- */
+let AC=null,MASTER=null,soundOn=true;
+function ac(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();MASTER=AC.createGain();MASTER.gain.value=.5;
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;MASTER.connect(lp);lp.connect(AC.destination)}
+  if(AC.state==='suspended')AC.resume();return AC}
+['pointerdown','keydown','touchstart'].forEach(e=>addEventListener(e,()=>ac(),{once:false,passive:true}));
+function note(f,t,dur,vol,type){const a=ac();if(!a||!soundOn)return;const o=a.createOscillator(),g=a.createGain(),st=a.currentTime+t;
+  o.type=type||'sine';o.frequency.setValueAtTime(f,st);g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(vol,st+.02);g.gain.exponentialRampToValueAtTime(.0001,st+dur);
+  o.connect(g);g.connect(MASTER);o.start(st);o.stop(st+dur+.05);
+  const o2=a.createOscillator(),g2=a.createGain();o2.frequency.setValueAtTime(f*2,st);g2.gain.setValueAtTime(0,st);g2.gain.linearRampToValueAtTime(vol*.18,st+.01);g2.gain.exponentialRampToValueAtTime(.0001,st+dur*.5);
+  o2.connect(g2);g2.connect(MASTER);o2.start(st);o2.stop(st+dur);}
+function sigh(f0,f1,t,dur,vol){const a=ac();if(!a||!soundOn)return;const o=a.createOscillator(),g=a.createGain(),st=a.currentTime+t;
+  o.type='triangle';o.frequency.setValueAtTime(f0,st);o.frequency.exponentialRampToValueAtTime(f1,st+dur);
+  g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(vol,st+.12);g.gain.exponentialRampToValueAtTime(.0001,st+dur);o.connect(g);g.connect(MASTER);o.start(st);o.stop(st+dur+.05);}
+function chime(kind){
+  const P=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.5];
+  if(kind==='big'){[0,2,4,5,7].forEach((n,i)=>note(P[n],i*.11,1.6,.05))}
+  else if(kind==='small'){[2,4].forEach((n,i)=>note(P[n],i*.13,1.3,.045))}
+  else if(kind==='repair'){[0,2,4].forEach((n,i)=>note(P[n]/2,i*.18,1.8,.04));[5,6,7,6,7].forEach((n,i)=>note(P[n],.5+i*.09,.9,.022))}
+  else if(kind==='bigH'){sigh(392,311,0,1.1,.04);note(261.63,.35,1.4,.025)}
+  else if(kind==='sm'){sigh(349,294,0,.9,.032)}
+  else{note(659.25,0,.8,.03);note(987.77,.12,.8,.022)}
+}
 function hear(text,example){
   text=text.trim();if(!text)return;
   const s=score(text),now=performance.now();
@@ -197,13 +221,15 @@ function hear(text,example){
   else{kind=d<-.15?'bigH':'sm';lastHarsh=now}
   counts.k+=s.k;counts.h+=s.h;
   tg=Math.max(0,Math.min(1,tg+d));lastTalk=now;idleSaid=false;
-  if(!example){const r=respond(text,s,kind,d);$('voice').textContent=r;burst(d);share({tg,d,r})}
+  if(!example){chime(kind);const r=respond(text,s,kind,d);$('voice').textContent=r;burst(d);share({tg,d,r})}
   const li=document.createElement('li');
   li.innerHTML=`<span class="d" style="color:${d>=0?'var(--leaf)':'var(--hurt)'}">${d>=0?'+':'−'}${Math.round(Math.abs(d)*100)}</span>${mark(text,s.hits)}${example?'<span class="ex">Example</span>':''}`;
   $('log').prepend(li);
   $('tk').textContent=counts.k;$('th').textContent=counts.h;$('tr').textContent=counts.r;
 }
 
+
+$('sndB').onclick=()=>{soundOn=!soundOn;$('sndB').textContent=soundOn?'Sound on':'Sound off';$('sndB').setAttribute('aria-pressed',soundOn);if(soundOn)chime('small')};
 
 /* ---- glowing flower: drawn on canvas every frame ---- */
 const lerp=(a,c,t)=>a+(c-a)*t;
